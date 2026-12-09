@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chúc Mừng Sinh Nhật - 3D ASCII Cake</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070610;
+      font-family: 'Inter', sans-serif;
+      color: #f3f0ff;
+      user-select: none;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', Consolas, Menlo, monospace;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    /* Custom scrollbar for modal */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 13, 30, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 176, 110, 0.35);
+      border-radius: 9999px;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(255, 150, 180, 0.35); }
+      50% { box-shadow: 0 0 28px rgba(255, 200, 110, 0.65); }
+    }
+    .glow-pill {
+      animation: pulseGlow 2.8s infinite;
+    }
+  </style>
+</head>
+<body class="relative w-full h-full bg-[#070610] overflow-hidden">
+
+  <!-- Main 3D ASCII Canvas -->
+  <canvas id="asciiCanvas"></canvas>
+
+  <!-- Start / Welcome Overlay (unlocks Web Audio smoothly on first tap) -->
+  <div id="welcomeOverlay" class="fixed inset-0 z-40 flex items-center justify-center bg-[#070610]/85 backdrop-blur-md p-4 transition-opacity duration-500">
+    <div class="max-w-md w-full rounded-3xl border border-pink-400/25 bg-[#100e22]/90 p-7 text-center shadow-2xl">
+      <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-pink-500/20 to-amber-400/20 border border-amber-300/30 text-3xl animate-float">
+        🎂
+      </div>
+      <p class="font-mono-code text-xs uppercase tracking-widest text-amber-300/90 mb-1">3D ASCII Interactive Gift</p>
+      <h1 id="welcomeTitle" class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-pink-300 via-amber-200 to-cyan-300 bg-clip-text text-transparent mb-3">
+        Món Quà Sinh Nhật Đặc Biệt
+      </h1>
+      <p class="text-sm text-slate-300/90 leading-relaxed mb-6">
+        Bật âm thanh để lắng nghe giai điệu hộp nhạc, xoay chiếc bánh 3D và thổi tắt những ngọn nến để mở điều ước bí mật nhé!
+      </p>
+      <button id="startGiftBtn" class="w-full py-3.5 px-6 rounded-2xl font-semibold text-slate-950 bg-gradient-to-r from-pink-300 via-amber-300 to-amber-200 hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-amber-500/20 cursor-pointer">
+        ✨ Mở Quà & Phát Nhạc
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Telemetry & Quick Actions HUD -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 z-20 flex items-start justify-between p-3 sm:p-5 gap-2">
+    <!-- Left Signature & Telemetry -->
+    <div class="pointer-events-auto rounded-2xl border border-white/10 bg-[#0d0b1c]/75 backdrop-blur-md px-3.5 py-2.5 shadow-lg">
+      <div class="flex items-center gap-2">
+        <span class="inline-block h-2 w-2 rounded-full bg-pink-400 animate-ping"></span>
+        <span id="hudRecipient" class="font-mono-code text-xs sm:text-sm font-semibold text-pink-300">For: Bạn Thân</span>
+      </div>
+      <div class="font-mono-code text-[11px] text-slate-400 mt-1 flex flex-wrap gap-x-3">
+        <span id="hudRot">rot 000.0°</span>
+        <span id="hudCandles">nến 0/7</span>
+        <span id="hudPoints" class="hidden sm:inline">pts 0</span>
+      </div>
+    </div>
+
+    <!-- Right Timer & Controls -->
+    <div class="pointer-events-auto flex items-center gap-2">
+      <div class="hidden md:flex items-center gap-2 rounded-2xl border border-white/10 bg-[#0d0b1c]/75 backdrop-blur-md px-3.5 py-2 font-mono-code text-xs text-amber-300">
+        <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+        <span id="hudTimer">t 00.00s</span>
+      </div>
+
+      <button id="btnAudio" title="Bật/Tắt nhạc" class="rounded-2xl border border-white/10 bg-[#0d0b1c]/80 hover:bg-white/10 backdrop-blur-md p-2.5 sm:px-3.5 sm:py-2 text-xs font-medium text-slate-200 transition cursor-pointer flex items-center gap-1.5">
+        <span id="audioIcon">🔊</span>
+        <span class="hidden sm:inline" id="audioLabel">Nhạc</span>
+      </button>
+
+      <button id="btnReplay" title="Xem lại từ đầu" class="rounded-2xl border border-white/10 bg-[#0d0b1c]/80 hover:bg-white/10 backdrop-blur-md p-2.5 sm:px-3.5 sm:py-2 text-xs font-medium text-slate-200 transition cursor-pointer flex items-center gap-1.5">
+        <span>↺</span>
+        <span class="hidden sm:inline">Chạy lại</span>
+      </button>
+
+      <button id="btnCustomize" title="Tùy chỉnh quà tặng & Tạo link gửi bạn" class="rounded-2xl border border-amber-300/30 bg-amber-400/15 hover:bg-amber-400/25 backdrop-blur-md p-2.5 sm:px-3.5 sm:py-2 text-xs font-medium text-amber-200 transition cursor-pointer flex items-center gap-1.5">
+        <span>🎁</span>
+        <span class="hidden sm:inline">Tạo link tặng</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toastBanner" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-30 opacity-0 transition-all duration-300 transform -translate-y-2">
+    <div id="toastText" class="rounded-full border border-amber-300/30 bg-[#14112b]/90 backdrop-blur-md px-4 py-1.5 text-xs font-medium text-amber-200 shadow-xl">
+      Thông báo
+    </div>
+  </div>
+
+  <!-- Bottom Interactive Action Dock -->
+  <footer class="pointer-events-none fixed bottom-0 left-0 right-0 z-20 flex flex-col items-center p-3 sm:p-5 gap-2.5">
+    <!-- Blow Progress Bar (visible when blowing) -->
+    <div id="blowMeterWrap" class="hidden w-56 sm:w-64 rounded-full bg-slate-900/90 border border-amber-400/30 p-1 backdrop-blur-md">
+      <div class="flex justify-between text-[10px] font-mono-code text-amber-200 px-2 mb-0.5">
+        <span>💨 Đang thổi nến...</span>
+        <span id="blowPct">0%</span>
+      </div>
+      <div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+        <div id="blowBar" class="h-full w-0 bg-gradient-to-r from-cyan-400 via-amber-300 to-pink-400 transition-all duration-75"></div>
+      </div>
+    </div>
+
+    <!-- Main Control Pills -->
+    <div class="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-3xl border border-white/10 bg-[#0d0b1c]/80 backdrop-blur-md p-2 shadow-2xl">
+      <button id="btnBlow" class="glow-pill rounded-2xl bg-gradient-to-r from-amber-400 to-pink-400 hover:brightness-110 active:scale-95 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 transition cursor-pointer flex items-center gap-1.5">
+        <span>🌬️</span>
+        <span id="btnBlowLabel">Giữ để Thổi Nến</span>
+      </button>
+
+      <button id="btnMic" class="rounded-2xl border border-cyan-400/30 bg-cyan-500/15 hover:bg-cyan-500/25 active:scale-95 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-cyan-200 transition cursor-pointer flex items-center gap-1.5">
+        <span>🎙️</span>
+        <span id="btnMicLabel">Thổi bằng Mic</span>
+      </button>
+
+      <button id="btnCard" class="rounded-2xl border border-pink-400/35 bg-pink-500/20 hover:bg-pink-500/30 active:scale-95 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-pink-200 transition cursor-pointer flex items-center gap-1.5">
+        <span>💌</span>
+        <span>Mở Thiệp</span>
+      </button>
+
+      <button id="btnFlavor" class="rounded-2xl border border-white/15 bg-white/5 hover:bg-white/15 active:scale-95 px-3 py-2.5 text-xs sm:text-sm font-medium text-slate-200 transition cursor-pointer flex items-center gap-1.5">
+        <span>🍓</span>
+        <span id="flavorLabel" class="hidden sm:inline">Vị Dâu</span>
+      </button>
+    </div>
+
+    <p class="font-mono-code text-[10px] sm:text-[11px] text-slate-400/80 text-center">
+      Kéo chuột/vuốt để xoay 360° · Cuộn để phóng to · Giữ <span class="text-amber-300">[Space]</span> hoặc thổi vào Mic để tắt nến
+    </p>
+  </footer>
+
+  <!-- Secret Birthday Card Modal -->
+  <div id="cardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="relative max-w-lg w-full rounded-3xl border border-pink-300/30 bg-[#110e24] p-6 sm:p-8 shadow-2xl text-slate-100">
+      <button id="closeCardBtn" class="absolute top-4 right-4 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-mono-code text-slate-300 cursor-pointer">
+        ✕ Đóng
+      </button>
+
+      <div class="font-mono-code text-[11px] sm:text-xs text-amber-300/90 leading-tight mb-4 overflow-hidden select-none text-center">
+        ╔══════════════════════════════════════╗<br/>
+        ║ &nbsp;★ &nbsp;H A P P Y &nbsp; B I R T H D A Y &nbsp;★ &nbsp;║<br/>
+        ╚══════════════════════════════════════╝
+      </div>
+
+      <h2 id="cardHeading" class="text-xl sm:text-2xl font-bold text-pink-300 mb-3">
+        Gửi Bạn Thân Mến,
+      </h2>
+
+      <div id="cardBody" class="text-sm sm:text-base text-slate-200 leading-relaxed whitespace-pre-line bg-white/[0.03] border border-white/10 rounded-2xl p-4 mb-5 max-h-60 overflow-y-auto">
+        Chúc mừng sinh nhật! Chúc bạn tuổi mới luôn rạng rỡ, mạnh khỏe, gặp thật nhiều may mắn và mọi điều ước khi thổi nến hôm nay đều sẽ trở thành hiện thực. Cảm ơn vì đã luôn đồng hành và mang lại thật nhiều niềm vui! 🎂✨
+      </div>
+
+      <div class="flex items-center justify-between">
+        <span id="cardSender" class="font-mono-code text-xs text-cyan-300">— Từ người bạn của cậu</span>
+        <button id="relightFromCardBtn" class="rounded-xl border border-amber-300/30 bg-amber-400/15 hover:bg-amber-400/25 px-3.5 py-2 text-xs font-medium text-amber-200 cursor-pointer transition">
+          🕯️ Thắp lại nến
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gift Customizer & Shareable URL Modal -->
+  <div id="customModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="relative max-w-lg w-full rounded-3xl border border-amber-300/30 bg-[#110e24] p-6 sm:p-7 shadow-2xl text-slate-100 max-h-[90vh] overflow-y-auto">
+      <button id="closeCustomBtn" class="absolute top-4 right-4 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-mono-code text-slate-300 cursor-pointer">
+        ✕ Đóng
+      </button>
+
+      <h2 class="text-lg sm:text-xl font-bold text-amber-300 mb-1">🎁 Cá Nhân Hóa Quà Sinh Nhật</h2>
+      <p class="text-xs text-slate-400 mb-4">Nhập tên và lời chúc cho bạn của bạn, sau đó sao chép đường link bên dưới để gửi tặng nhé!</p>
+
+      <div class="space-y-3.5 text-sm">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Tên người nhận (hiện trên góc & thiệp)</label>
+          <input id="inpRecipient" type="text" maxlength="28" placeholder="Ví dụ: Minh Anh" class="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-sm text-white focus:border-amber-300 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Chữ ASCII lớn dưới chiếc bánh (tối đa 24 ký tự không dấu)</label>
+          <input id="inpBanner" type="text" maxlength="24" placeholder="HAPPY BIRTHDAY TO YOU!" class="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 font-mono-code text-sm uppercase text-white focus:border-amber-300 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Hương vị bánh kem 3D</label>
+          <select id="inpFlavor" class="w-full rounded-xl border border-white/15 bg-[#181433] px-3.5 py-2 text-sm text-white focus:border-amber-300 focus:outline-none">
+            <option value="strawberry">🍓 Dâu Tây Kem Tươi (Strawberry Vanilla)</option>
+            <option value="matcha">🍵 Trà Xanh Matcha (Kyoto Matcha)</option>
+            <option value="chocolate">🍫 Sô-cô-la Đen (Dark Choco Gold)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Lời chúc trong thiệp bí mật</label>
+          <textarea id="inpCardMsg" rows="4" maxlength="500" class="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-sm text-white focus:border-amber-300 focus:outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Người gửi (ký tên cuối thiệp)</label>
+          <input id="inpSender" type="text" maxlength="32" placeholder="Ví dụ: Bạn thân của cậu" class="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-sm text-white focus:border-amber-300 focus:outline-none" />
+        </div>
+
+        <div class="pt-2 flex flex-col sm:flex-row gap-2">
+          <button id="applyCustomBtn" class="flex-1 rounded-xl bg-gradient-to-r from-amber-300 to-pink-300 py-2.5 px-4 text-xs sm:text-sm font-bold text-slate-950 hover:brightness-110 transition cursor-pointer">
+            ✨ Áp dụng & Xem thử
+          </button>
+          <button id="copyLinkBtn" class="flex-1 rounded-xl border border-cyan-400/40 bg-cyan-500/20 hover:bg-cyan-500/30 py-2.5 px-4 text-xs sm:text-sm font-semibold text-cyan-200 transition cursor-pointer">
+            🔗 Sao chép Link Gửi Bạn
+          </button>
+        </div>
+        <input id="shareUrlBox" readonly class="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 font-mono-code text-[11px] text-slate-400 select-all" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // -----------------------------------------------------------------------
+      // 1. Gift Configuration & URL Hash State
+      // -----------------------------------------------------------------------
+      const DEFAULT_CONFIG = {
+        recipient: "Loan",
+        banner: "HAPPY BIRTHDAY A DON!",
+        flavor: "strawberry",
+        cardMsg:
+          "Chúc mừng sinh nhật anh Doan — Trưởng nhà lưu xá kiêm Phó ban phục vụ, và vinh dự giữ vững ngôi vương 'người cao tuổi nhất lưu xá' hiện tại!\n\nTuổi mới chúc anh luôn dồi dào sức khỏe, xương khớp dẻo dai để còn gánh team lưu xá và chạy việc ban phục vụ. Chúc anh mãi phong độ, lúc nào cũng vui tính và sớm hết liệt!",
+        sender: "From em ruột An Nguyễn Đẹp Trai học IT hói đầu mắt thâm with LOVE"
+      };
+
+      let giftConfig = { ...DEFAULT_CONFIG };
+
+      function loadConfigFromHash() {
+        try {
+          if (window.location.hash && window.location.hash.length > 1) {
+            const params = new URLSearchParams(window.location.hash.slice(1));
+            if (params.has("to")) giftConfig.recipient = params.get("to") || DEFAULT_CONFIG.recipient;
+            if (params.has("msg")) giftConfig.banner = (params.get("msg") || DEFAULT_CONFIG.banner).toUpperCase();
+            if (params.has("flv")) giftConfig.flavor = params.get("flv") || DEFAULT_CONFIG.flavor;
+            if (params.has("card")) giftConfig.cardMsg = params.get("card") || DEFAULT_CONFIG.cardMsg;
+            if (params.has("from")) giftConfig.sender = params.get("from") || DEFAULT_CONFIG.sender;
+          }
+        } catch (e) {
+          console.warn("Could not parse URL hash config:", e);
+        }
+      }
+
+      function buildShareUrl() {
+        const params = new URLSearchParams();
+        params.set("to", giftConfig.recipient);
+        params.set("msg", giftConfig.banner);
+        params.set("flv", giftConfig.flavor);
+        params.set("card", giftConfig.cardMsg);
+        params.set("from", giftConfig.sender);
+        const url = `${window.location.origin}${window.location.pathname}#${params.toString()}`;
+        return url;
+      }
+
+      loadConfigFromHash();
+
+      // -----------------------------------------------------------------------
+      // 2. Color Palettes & Flavor Themes
+      // -----------------------------------------------------------------------
+      const FLAVORS = {
+        strawberry: {
+          label: "🍓 Vị Dâu",
+          sponge: [0.96, 0.78, 0.52],
+          filling: [0.48, 0.25, 0.14],
+          cream1: [1.00, 0.96, 0.92],
+          cream2: [1.00, 0.62, 0.76],
+          puff1: [1.00, 0.62, 0.76],
+          puff2: [1.00, 0.96, 0.92],
+          berry: [0.96, 0.16, 0.26],
+          leaf: [0.22, 0.72, 0.42]
+        },
+        matcha: {
+          label: "🍵 Matcha",
+          sponge: [0.46, 0.72, 0.36],
+          filling: [0.96, 0.94, 0.84],
+          cream1: [0.95, 0.98, 0.90],
+          cream2: [0.56, 0.84, 0.44],
+          puff1: [0.56, 0.84, 0.44],
+          puff2: [0.96, 0.98, 0.90],
+          berry: [0.96, 0.22, 0.32],
+          leaf: [0.18, 0.58, 0.28]
+        },
+        chocolate: {
+          label: "🍫 Sô-cô-la",
+          sponge: [0.34, 0.18, 0.11],
+          filling: [0.88, 0.66, 0.38],
+          cream1: [0.52, 0.28, 0.16],
+          cream2: [1.00, 0.84, 0.38],
+          puff1: [1.00, 0.84, 0.38],
+          puff2: [0.56, 0.30, 0.18],
+          berry: [0.96, 0.18, 0.28],
+          leaf: [0.24, 0.72, 0.42]
+        }
+      };
+
+      const COL = {
+        WHITE: [1.00, 1.00, 1.00],
+        PLATE: [0.84, 0.90, 0.98],
+        PLATE_RIM: [1.00, 0.82, 0.32],
+        GOLD: [1.00, 0.84, 0.28],
+        CYAN: [0.28, 0.86, 0.98],
+        MINT: [0.32, 0.92, 0.58],
+        VIOLET: [0.78, 0.46, 1.00],
+        PINK: [1.00, 0.62, 0.76],
+        RED: [0.96, 0.18, 0.28],
+        FLAME_CORE: [1.00, 0.98, 0.84],
+        FLAME_OUTER: [1.00, 0.54, 0.14]
+      };
+
+      const RAMP = " .,:;-~=+*^oxv%&#W@";
+      const RAMP_LEN = RAMP.length;
+
+      // Choreography timeline (seconds)
+      const T_PLATE = [0.2, 1.1];
+      const T_CAKE = [0.9, 3.8];
+      const T_FROSTING = [3.4, 5.4];
+      const T_DECOR = [5.0, 7.2];
+      const T_CANDLES = [6.8, 8.6];
+      const T_FLAME = 9.4;
+      const T_MSG = 10.4;
+
+      const GROUND = -1.12;
+      const Y_PLATE = -0.82;
+      const Y_T1_0 = -0.76, Y_T1_1 = -0.10;
+      const Y_T2_0 = -0.10, Y_T2_1 = 0.44;
+      const Y_CANDLE_1 = 0.86;
+
+      // Material IDs
+      const MAT = {
+        PLATE: 0, SPONGE: 1, FROSTING: 2, DRIP: 3,
+        SPRINKLE: 4, BERRY: 5, CANDLE: 6, STRIPE: 7, WICK: 8
+      };
+
+      // -----------------------------------------------------------------------
+      // 3. Deterministic PRNG & 3D Math Helpers
+      // -----------------------------------------------------------------------
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function smoothstep(x) {
+        const t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
+      }
+
+      function fibSphere(n) {
+        const pts = new Float32Array(n * 3);
+        const golden = 2.39996323;
+        for (let i = 0; i < n; i++) {
+          const idx = i + 0.5;
+          const z = 1 - (2 * idx) / n;
+          const r = Math.sqrt(Math.max(0, 1 - z * z));
+          const phi = idx * golden;
+          pts[i * 3] = Math.cos(phi) * r;
+          pts[i * 3 + 1] = z;
+          pts[i * 3 + 2] = Math.sin(phi) * r;
+        }
+        return pts;
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. 3D Cake Point Cloud Builder (TypedArrays for 60fps performance)
+      // -----------------------------------------------------------------------
+      let sceneData = null;
+      let wickTops = [];
+
+      function buildCakeScene(flavorKey) {
+        const flv = FLAVORS[flavorKey] || FLAVORS.strawberry;
+        const rng = mulberry32(20261129);
+        const TAU = Math.PI * 2;
+
+        // Pre-allocate generous buffers (~48,000 high-res 3D points)
+        const MAX_PTS = 70000;
+        const pos = new Float32Array(MAX_PTS * 3);
+        const nrm = new Float32Array(MAX_PTS * 3);
+        const col = new Float32Array(MAX_PTS * 3);
+        const kind = new Uint8Array(MAX_PTS);
+        const t0 = new Float32Array(MAX_PTS);
+        const base = new Float32Array(MAX_PTS);
+        const centre = new Float32Array(MAX_PTS * 3);
+        const pop = new Uint8Array(MAX_PTS);
+
+        let count = 0;
+
+        function pushPoint(px, py, pz, nx, ny, nz, rgb, k, timeAppear, bLum = 1.0, cx = px, cy = py, cz = pz, isPop = 0) {
+          if (count >= MAX_PTS) return;
+          const i3 = count * 3;
+          pos[i3] = px; pos[i3 + 1] = py; pos[i3 + 2] = pz;
+          const invLen = 1 / Math.max(1e-6, Math.hypot(nx, ny, nz));
+          nrm[i3] = nx * invLen; nrm[i3 + 1] = ny * invLen; nrm[i3 + 2] = nz * invLen;
+          col[i3] = rgb[0]; col[i3 + 1] = rgb[1]; col[i3 + 2] = rgb[2];
+          kind[count] = k;
+          t0[count] = timeAppear;
+          base[count] = bLum;
+          centre[i3] = cx; centre[i3 + 1] = cy; centre[i3 + 2] = cz;
+          pop[count] = isPop;
+          count++;
+        }
+
+        // 1. Porcelain Cake Stand Pedestal & Plate
+        for (let i = 0; i < 2200; i++) {
+          const yp = GROUND + (Y_PLATE - GROUND) * rng();
+          const u = (yp - GROUND) / (Y_PLATE - GROUND);
+          const rp = 0.20 + 0.24 * Math.pow(1 - u, 1.6);
+          const phi = rng() * TAU;
+          pushPoint(
+            Math.cos(phi) * rp, yp, Math.sin(phi) * rp,
+            Math.cos(phi), 0.2, Math.sin(phi),
+            COL.PLATE, MAT.PLATE, T_PLATE[0] + u * 0.5, 0.85
+          );
+        }
+        // Plate disc + rim
+        for (let i = 0; i < 6500; i++) {
+          const phi = rng() * TAU;
+          const rad = 1.18 * Math.sqrt(rng());
+          pushPoint(
+            Math.cos(phi) * rad, Y_PLATE + 0.05, Math.sin(phi) * rad,
+            0, 1, 0,
+            COL.PLATE, MAT.PLATE, T_PLATE[0] + 0.3 + rng() * 0.5, 0.92
+          );
+        }
+        for (let i = 0; i < 2400; i++) {
+          const phi = rng() * TAU;
+          const isRim = rng() > 0.45;
+          const y = Y_PLATE + rng() * 0.05;
+          pushPoint(
+            Math.cos(phi) * 1.19, y, Math.sin(phi) * 1.19,
+            Math.cos(phi), isRim ? 0.4 : 0.0, Math.sin(phi),
+            isRim ? COL.PLATE_RIM : COL.PLATE, MAT.PLATE, T_PLATE[1], isRim ? 1.08 : 0.88
+          );
+        }
+
+        // 2. Two-Tier Cake Cylinders
+        function addTier(r, y0, y1, nSide, nTop, topCream, midFilling) {
+          for (let i = 0; i < nSide; i++) {
+            const phi = rng() * TAU;
+            const y = y0 + (y1 - y0) * rng();
+            const u = (y - Y_T1_0) / (Y_T2_1 - Y_T1_0);
+            const midBand = Math.abs(y - 0.5 * (y0 + y1)) < 0.042;
+            const shade = 0.90 + 0.16 * rng();
+            const src = midBand ? midFilling : flv.sponge;
+            pushPoint(
+              Math.cos(phi) * r, y, Math.sin(phi) * r,
+              Math.cos(phi), 0, Math.sin(phi),
+              [src[0] * shade, src[1] * shade, src[2] * shade],
+              MAT.SPONGE, T_CAKE[0] + u * (T_CAKE[1] - T_CAKE[0]), 1.0
+            );
+          }
+          for (let i = 0; i < nTop; i++) {
+            const phi = rng() * TAU;
+            const rad = r * Math.sqrt(rng());
+            const u = (y1 - Y_T1_0) / (Y_T2_1 - Y_T1_0);
+            pushPoint(
+              Math.cos(phi) * rad, y1, Math.sin(phi) * rad,
+              0, 1, 0,
+              topCream, MAT.SPONGE, T_CAKE[0] + u * (T_CAKE[1] - T_CAKE[0]), 1.0
+            );
+          }
+        }
+
+        addTier(0.94, Y_T1_0, Y_T1_1, 10500, 5200, flv.cream1, flv.filling);
+        addTier(0.64, Y_T2_0, Y_T2_1, 7500, 3800, flv.cream2, flv.cream1);
+
+        // 3. Melting Glaze Drips
+        const dripConfigs = [
+          { r: 0.955, yTop: Y_T1_1, lobes: 18, col: flv.cream1, tBase: T_FROSTING[0] },
+          { r: 0.655, yTop: Y_T2_1, lobes: 14, col: flv.cream2, tBase: T_FROSTING[0] + 0.65 }
+        ];
+        for (const dc of dripConfigs) {
+          for (let i = 0; i < 6200; i++) {
+            const phi = rng() * TAU;
+            const dripLen = 0.08 + 0.15 * (0.5 + 0.5 * Math.sin(phi * dc.lobes + 0.7)) * (0.65 + 0.35 * Math.cos(phi * 5.0));
+            const v = Math.pow(rng(), 0.75);
+            const yd = dc.yTop - v * dripLen;
+            const rd = dc.r + 0.015 * Math.sin(v * Math.PI);
+            pushPoint(
+              Math.cos(phi) * rd, yd, Math.sin(phi) * rd,
+              Math.cos(phi), -0.25 * Math.cos(v * Math.PI), Math.sin(phi),
+              dc.col, MAT.DRIP, dc.tBase + v * 0.95, 1.03
+            );
+          }
+        }
+
+        // 4. Piped Cream Puffs
+        const puffSphere = fibSphere(64);
+        const puffRings = [
+          { r: 0.96, y: Y_T1_0 + 0.035, cnt: 28, col: flv.puff1, t: T_FROSTING[0] + 0.25 },
+          { r: 0.66, y: Y_T2_0 + 0.035, cnt: 22, col: flv.puff2, t: T_FROSTING[0] + 0.85 },
+          { r: 0.61, y: Y_T2_1 + 0.028, cnt: 18, col: flv.puff2, t: T_FROSTING[0] + 1.25 }
+        ];
+        for (const pr of puffRings) {
+          for (let k = 0; k < pr.cnt; k++) {
+            const ang = (TAU * k) / pr.cnt;
+            const cx = Math.cos(ang) * pr.r;
+            const cz = Math.sin(ang) * pr.r;
+            const tAppear = pr.t + (k / pr.cnt) * 0.5;
+            for (let p = 0; p < 64; p++) {
+              const sx = puffSphere[p * 3];
+              const sy = puffSphere[p * 3 + 1];
+              const sz = puffSphere[p * 3 + 2];
+              pushPoint(
+                cx + sx * 0.048, pr.y + sy * 0.038, cz + sz * 0.048,
+                sx, sy, sz,
+                pr.col, MAT.FROSTING, tAppear, 1.0, cx, pr.y, cz, 1
+              );
+            }
+          }
+        }
+
+        // 5. Colorful Confetti Sprinkles
+        const sprinklePalette = [COL.RED, COL.GOLD, COL.CYAN, COL.MINT, COL.VIOLET, COL.WHITE];
+        const sprinkleZones = [
+          { rMin: 0.68, rMax: 0.91, y: Y_T1_1 + 0.008, cnt: 380 },
+          { rMin: 0.12, rMax: 0.55, y: Y_T2_1 + 0.008, cnt: 300 }
+        ];
+        for (const sz of sprinkleZones) {
+          for (let i = 0; i < sz.cnt; i++) {
+            const ang = rng() * TAU;
+            const rad = Math.sqrt(sz.rMin * sz.rMin + rng() * (sz.rMax * sz.rMax - sz.rMin * sz.rMin));
+            const yaw = rng() * TAU;
+            const sCol = sprinklePalette[Math.floor(rng() * sprinklePalette.length)];
+            const tSpr = T_DECOR[0] + rng() * 1.1;
+            const bx = Math.cos(ang) * rad;
+            const bz = Math.sin(ang) * rad;
+            for (const off of [-0.011, 0, 0.011]) {
+              pushPoint(
+                bx + Math.cos(yaw) * off, sz.y, bz + Math.sin(yaw) * off,
+                0, 1, 0,
+                sCol, MAT.SPRINKLE, tSpr, 1.12
+              );
+            }
+          }
+        }
+
+        // 6. 3D Strawberries with Green Calyx Leaves
+        const berrySphere = fibSphere(130);
+        const berryRings = [
+          { r: 0.80, y: Y_T1_1 + 0.046, cnt: 12, t: T_DECOR[0] + 0.6 },
+          { r: 0.45, y: Y_T2_1 + 0.044, cnt: 8, t: T_DECOR[0] + 1.2 }
+        ];
+        for (const br of berryRings) {
+          for (let k = 0; k < br.cnt; k++) {
+            const ang = (TAU * k) / br.cnt + 0.15;
+            const cx = Math.cos(ang) * br.r;
+            const cz = Math.sin(ang) * br.r;
+            const tB = br.t + (k / br.cnt) * 0.6;
+            for (let p = 0; p < 130; p++) {
+              let sx = berrySphere[p * 3];
+              let sy = berrySphere[p * 3 + 1] * 1.25;
+              let sz = berrySphere[p * 3 + 2];
+              if (sy > 0) {
+                const taper = 1 - 0.35 * sy;
+                sx *= taper;
+                sz *= taper;
+              }
+              const isLeaf = sy < -0.03;
+              pushPoint(
+                cx + sx * 0.053, br.y + sy * 0.053, cz + sz * 0.053,
+                sx, sy, sz,
+                isLeaf ? flv.leaf : flv.berry,
+                MAT.BERRY, tB, 1.0, cx, br.y, cz, 1
+              );
+            }
+          }
+        }
+
+        // 7. 7 Striped Birthday Candles (1 tall center + 6 crown)
+        const candleSpecs = [{ x: 0, z: 0, yTop: Y_CANDLE_1 + 0.07 }];
+        for (let k = 0; k < 6; k++) {
+          const ang = (TAU * k) / 6;
+          candleSpecs.push({ x: Math.cos(ang) * 0.27, z: Math.sin(ang) * 0.27, yTop: Y_CANDLE_1 });
+        }
+        const candleColors = [COL.CYAN, COL.PINK, COL.GOLD, COL.MINT, COL.VIOLET, COL.RED, COL.CYAN];
+        wickTops = [];
+
+        candleSpecs.forEach((cs, idx) => {
+          const yBot = Y_T2_1;
+          const tC = T_CANDLES[0] + (idx / candleSpecs.length) * (T_CANDLES[1] - T_CANDLES[0]);
+          const stripeCol = candleColors[idx % candleColors.length];
+          for (let i = 0; i < 1100; i++) {
+            const phi = rng() * TAU;
+            const yc = yBot + (cs.yTop - yBot) * rng();
+            const isStripe = Math.sin((yc - yBot) * 34.0 + phi * 2.0) > 0;
+            pushPoint(
+              cs.x + Math.cos(phi) * 0.038, yc, cs.z + Math.sin(phi) * 0.038,
+              Math.cos(phi), 0, Math.sin(phi),
+              isStripe ? stripeCol : COL.WHITE,
+              isStripe ? MAT.STRIPE : MAT.CANDLE,
+              tC, 1.0, cs.x, yBot, cs.z, 1
+            );
+          }
+          // Wick
+          for (let w = 0; w < 22; w++) {
+            const yw = cs.yTop + (w / 22) * 0.045;
+            pushPoint(cs.x, yw, cs.z, 0, 1, 0, [0.22, 0.14, 0.10], MAT.WICK, tC + 0.15, 0.65);
+          }
+          wickTops.push({ x: cs.x, y: cs.yTop + 0.055, z: cs.z });
+        });
+
+        sceneData = {
+          count,
+          pos: pos.subarray(0, count * 3),
+          nrm: nrm.subarray(0, count * 3),
+          col: col.subarray(0, count * 3),
+          kind: kind.subarray(0, count),
+          t0: t0.subarray(0, count),
+          base: base.subarray(0, count),
+          centre: centre.subarray(0, count * 3),
+          pop: pop.subarray(0, count)
+        };
+
+        document.getElementById("hudPoints").textContent = `pts ${count.toLocaleString()}`;
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. 3x5 Block ASCII Banner Font
+      // -----------------------------------------------------------------------
+      const BIG_FONT = {
+        A: [" # ", "# #", "###", "# #", "# #"],
+        B: ["## ", "# #", "## ", "# #", "## "],
+        C: [" ##", "#  ", "#  ", "#  ", " ##"],
+        D: ["## ", "# #", "# #", "# #", "## "],
+        E: ["###", "#  ", "## ", "#  ", "###"],
+        F: ["###", "#  ", "## ", "#  ", "#  "],
+        G: [" ##", "#  ", "# #", "# #", " ##"],
+        H: ["# #", "# #", "###", "# #", "# #"],
+        I: ["###", " # ", " # ", " # ", "###"],
+        J: ["  #", "  #", "  #", "# #", " # "],
+        K: ["# #", "# #", "## ", "# #", "# #"],
+        L: ["#  ", "#  ", "#  ", "#  ", "###"],
+        M: ["# #", "###", "###", "# #", "# #"],
+        N: ["# #", "###", "###", "###", "# #"],
+        O: [" # ", "# #", "# #", "# #", " # "],
+        P: ["## ", "# #", "## ", "#  ", "#  "],
+        Q: [" # ", "# #", "# #", " ##", "  #"],
+        R: ["## ", "# #", "## ", "# #", "# #"],
+        S: [" ##", "#  ", " # ", "  #", "## "],
+        T: ["###", " # ", " # ", " # ", " # "],
+        U: ["# #", "# #", "# #", "# #", "###"],
+        V: ["# #", "# #", "# #", "# #", " # "],
+        W: ["# #", "# #", "###", "###", "# #"],
+        X: ["# #", "# #", " # ", "# #", "# #"],
+        Y: ["# #", "# #", " # ", " # ", " # "],
+        Z: ["###", "  #", " # ", "#  ", "###"],
+        "0": [" # ", "# #", "# #", "# #", " # "],
+        "1": [" # ", "## ", " # ", " # ", "###"],
+        "2": ["## ", "  #", " # ", "#  ", "###"],
+        "3": ["## ", "  #", " # ", "  #", "## "],
+        "4": ["# #", "# #", "###", "  #", "  #"],
+        "5": ["###", "#  ", "## ", "  #", "## "],
+        "6": [" ##", "#  ", "## ", "# #", " # "],
+        "7": ["###", "  #", " # ", " # ", " # "],
+        "8": [" # ", "# #", " # ", "# #", " # "],
+        "9": [" # ", "# #", " ##", "  #", "## "],
+        "!": [" # ", " # ", " # ", "   ", " # "],
+        "-": ["   ", "   ", "###", "   ", "   "],
+        ".": ["   ", "   ", "   ", "   ", " # "],
+        " ": ["   ", "   ", "   ", "   ", "   "]
+      };
+
+      // -----------------------------------------------------------------------
+      // 6. Web Audio API Polyphonic "Happy Birthday" 3/4 Waltz Synthesizer
+      // -----------------------------------------------------------------------
+      const NOTE_FREQ = {
+        F2: 87.31, Bb2: 116.54, C2: 65.41,
+        F3: 174.61, G3: 196.00, A3: 220.00, Bb3: 233.08, C3: 130.81, D3: 146.83, E3: 164.81,
+        C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.00, A4: 440.00, Bb4: 466.16,
+        C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.00, Bb5: 932.33,
+        C6: 1046.50, D6: 1174.66, F6: 1396.91, G6: 1567.98, A6: 1760.00
+      };
+
+      let audioCtx = null;
+      let masterGain = null;
+      let isMuted = false;
+      let musicLoopTimer = null;
+
+      function initAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = isMuted ? 0 : 0.72;
+          masterGain.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      }
+
+      function playMusicBoxNote(freq, startTime, duration, volume = 0.22, pan = 0) {
+        if (!audioCtx || isMuted) return;
+        const now = audioCtx.currentTime;
+        const t0 = now + startTime;
+        if (t0 < now - 0.05) return;
+
+        const panner = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+        if (panner) {
+          panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), t0);
+          panner.connect(masterGain);
+        }
+        const dest = panner || masterGain;
+
+        // Fundamental + Bell Overtones
+        const partials = [
+          { ratio: 1.0, amp: 1.0, decay: duration + 0.55 },
+          { ratio: 2.0, amp: 0.34, decay: duration * 0.65 + 0.25 },
+          { ratio: 3.0, amp: 0.12, decay: 0.22 }
+        ];
+
+        for (const p of partials) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq * p.ratio, t0);
+
+          const peak = volume * p.amp;
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.linearRampToValueAtTime(peak, t0 + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + p.decay);
+
+          osc.connect(gain);
+          gain.connect(dest);
+          osc.start(t0);
+          osc.stop(t0 + p.decay + 0.05);
+        }
+      }
+
+      function playWarmBass(freq, startTime, duration) {
+        if (!audioCtx || isMuted) return;
+        const t0 = audioCtx.currentTime + startTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t0);
+
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(0.16, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.05);
+      }
+
+      function playWaltzChord(notes, startTime, duration, pan = 0) {
+        if (!audioCtx || isMuted) return;
+        for (const n of notes) {
+          playMusicBoxNote(NOTE_FREQ[n], startTime, duration, 0.055, pan);
+        }
+      }
+
+      function playSparkleChime() {
+        if (!audioCtx || isMuted) return;
+        const notes = ["F5", "A5", "C6", "D6", "F6", "G6", "A6"];
+        notes.forEach((n, i) => {
+          playMusicBoxNote(NOTE_FREQ[n], i * 0.065, 1.1, 0.13, -0.5 + (i / (notes.length - 1)));
+        });
+      }
+
+      function playFireworkPop(delay = 0) {
+        if (!audioCtx || isMuted) return;
+        const t0 = audioCtx.currentTime + delay;
+        const bufferSize = Math.floor(audioCtx.sampleRate * 0.25);
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.055));
+        }
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(900 + Math.random() * 900, t0);
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.18, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+        noise.start(t0);
+      }
+
+      function scheduleHappyBirthdaySong() {
+        if (musicLoopTimer) {
+          clearTimeout(musicLoopTimer);
+          musicLoopTimer = null;
+        }
+        if (!audioCtx) return;
+
+        // Exact 3/4 waltz timing (every bar = 3.0 beats)
+        const beat = 0.52;
+        const melody = [
+          // Bar 0: Intro arpeggio + pickup "Hap-py"
+          [0.0, "F4", 1.0], [1.0, "A4", 1.0],
+          [2.0, "C4", 0.75], [2.75, "C4", 0.25],
+
+          // Bars 1-2: "Birth-day to you" + pickup "Hap-py"
+          [3.0, "D4", 1.0], [4.0, "C4", 1.0], [5.0, "F4", 1.0],
+          [6.0, "E4", 2.0],
+          [8.0, "C4", 0.75], [8.75, "C4", 0.25],
+
+          // Bars 3-4: "Birth-day to you" + pickup "Hap-py"
+          [9.0, "D4", 1.0], [10.0, "C4", 1.0], [11.0, "G4", 1.0],
+          [12.0, "F4", 2.0],
+          [14.0, "C4", 0.75], [14.75, "C4", 0.25],
+
+          // Bars 5-6: "Birth-day dear Friend..." + pickup "Hap-py"
+          [15.0, "C5", 1.0], [16.0, "A4", 1.0], [17.0, "F4", 1.0],
+          [18.0, "E4", 1.0], [19.0, "D4", 1.0],
+          [20.0, "Bb4", 0.75], [20.75, "Bb4", 0.25],
+
+          // Bars 7-8: "Birth-day to you!" + pickup octave "Hap-py"
+          [21.0, "A4", 1.0], [22.0, "F4", 1.0], [23.0, "G4", 1.0],
+          [24.0, "F4", 2.0],
+          [26.0, "C5", 0.75], [26.75, "C5", 0.25],
+
+          // Bars 9-12: High Octave Grand Refrain
+          [27.0, "C6", 1.0], [28.0, "A5", 1.0], [29.0, "F5", 1.0],
+          [30.0, "E5", 1.0], [31.0, "D5", 1.0], [32.0, "Bb5", 0.75], [32.75, "Bb5", 0.25],
+          [33.0, "A5", 1.0], [34.0, "F5", 1.0], [35.0, "G5", 1.0],
+          [36.0, "F5", 2.5]
+        ];
+
+        melody.forEach(([bPos, note, bDur], idx) => {
+          const t0 = bPos * beat;
+          const durS = bDur * beat * 1.1;
+          const pan = idx % 2 === 0 ? -0.18 : 0.18;
+          playMusicBoxNote(NOTE_FREQ[note], t0, durS, 0.22, pan);
+          if (bPos >= 20.0) {
+            playMusicBoxNote(NOTE_FREQ[note] * 0.5, t0, durS, 0.10, -pan);
+          }
+        });
+
+        const waltzBars = [
+          [0.0, "F2", ["F3", "A3", "C4"]],
+          [3.0, "F2", ["F3", "A3", "C4"]],
+          [6.0, "C2", ["E3", "G3", "C4"]],
+          [9.0, "C2", ["E3", "G3", "Bb3"]],
+          [12.0, "F2", ["F3", "A3", "C4"]],
+          [15.0, "F2", ["F3", "A3", "C4"]],
+          [18.0, "Bb2", ["D3", "F3", "Bb3"]],
+          [21.0, "F2", ["F3", "A3", "C4"]],
+          [24.0, "F2", ["F3", "A3", "C4"]],
+          [27.0, "F2", ["F3", "A3", "C4"]],
+          [30.0, "Bb2", ["D3", "F3", "Bb3"]],
+          [33.0, "C2", ["E3", "G3", "Bb3"]],
+          [36.0, "F2", ["F3", "A3", "C4", "A4"]]
+        ];
+
+        for (const [bStart, bass, chord] of waltzBars) {
+          const tBar = bStart * beat;
+          playWarmBass(NOTE_FREQ[bass], tBar, beat * 1.3);
+          playWaltzChord(chord, tBar + beat, beat * 0.95, -0.22);
+          playWaltzChord(chord, tBar + 2 * beat, beat * 0.95, 0.22);
+        }
+
+        const totalLoopMs = 39.5 * beat * 1000;
+        musicLoopTimer = setTimeout(() => {
+          if (!isMuted) scheduleHappyBirthdaySong();
+        }, totalLoopMs);
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. Interactive Microphone Blow Detection
+      // -----------------------------------------------------------------------
+      let micStream = null;
+      let micAnalyser = null;
+      let micDataArray = null;
+      let micActive = false;
+
+      async function toggleMicrophone() {
+        const btnMic = document.getElementById("btnMic");
+        const label = document.getElementById("btnMicLabel");
+
+        if (micActive) {
+          micActive = false;
+          if (micStream) {
+            micStream.getTracks().forEach((tr) => tr.stop());
+            micStream = null;
+          }
+          micAnalyser = null;
+          label.textContent = "Thổi bằng Mic";
+          btnMic.classList.remove("border-emerald-400", "bg-emerald-500/25", "text-emerald-200");
+          showToast("Đã tắt Micro");
+          return;
+        }
+
+        try {
+          initAudio();
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          const src = audioCtx.createMediaStreamSource(micStream);
+          micAnalyser = audioCtx.createAnalyser();
+          micAnalyser.fftSize = 256;
+          src.connect(micAnalyser);
+          micDataArray = new Uint8Array(micAnalyser.frequencyBinCount);
+          micActive = true;
+          label.textContent = "Đang nghe Mic...";
+          btnMic.classList.add("border-emerald-400", "bg-emerald-500/25", "text-emerald-200");
+          showToast("🎙️ Hãy thổi nhẹ vào micro để tắt nến!");
+        } catch (err) {
+          showToast("⚠️ Không thể truy cập Micro. Hãy giữ nút [Thổi Nến] nhé!");
+        }
+      }
+
+      function getMicBlowIntensity() {
+        if (!micActive || !micAnalyser || !micDataArray) return 0;
+        micAnalyser.getByteFrequencyData(micDataArray);
+        // Wind/blowing produces strong low-frequency energy (bins 1..14)
+        let lowSum = 0;
+        for (let i = 1; i < 15; i++) {
+          lowSum += micDataArray[i];
+        }
+        const avg = lowSum / 14;
+        return avg > 85 ? Math.min(1.5, (avg - 85) / 65) : 0;
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. Canvas ASCII Renderer, Camera, Fireworks & Smoke Simulation
+      // -----------------------------------------------------------------------
+      const canvas = document.getElementById("asciiCanvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      let cols = 120;
+      let rows = 80;
+      let cellW = 7;
+      let cellH = 11;
+      let fontPx = 11;
+
+      let charGrid = null;
+      let colGrid = null; // Flat Uint8Array [r, g, b] per cell
+      let zBuffer = null;
+
+      // Background particles
+      let bgStars = [];
+      let bgConfetti = [];
+      let groundPts = null;
+
+      // Interactive state
+      let simTime = 0;
+      let lastFrameTime = performance.now();
+      let cameraYaw = 0.0;
+      let autoRotate = true;
+      let cameraPitch = 0.24;
+      let cameraZoom = 1.0;
+
+      // Candle blowing & fireworks state
+      let isHoldingBlow = false;
+      let blowProgress = 0; // 0 .. 1
+      let candlesBlownOut = false;
+      let smokeParticles = [];
+      let fireworks = [];
+      let cardAutoOpened = false;
+      let sparklePlayed = false;
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Adaptive high-res ASCII grid density
+        if (w < 640) {
+          cellW = 5.5;
+          cellH = 8.5;
+          fontPx = 9;
+        } else {
+          cellW = 6.5;
+          cellH = 10.0;
+          fontPx = 10.5;
+        }
+        cols = Math.max(60, Math.floor(w / cellW));
+        rows = Math.max(45, Math.floor(h / cellH));
+
+        charGrid = new Uint8Array(rows * cols);
+        colGrid = new Uint8Array(rows * cols * 3);
+        zBuffer = new Float32Array(rows * cols);
+
+        initBackgroundParticles();
+      }
+
+      function initBackgroundParticles() {
+        const rng = mulberry32(888);
+        const horizon = Math.floor(rows * 0.50);
+        const palette = [COL.GOLD, COL.PINK, COL.CYAN, COL.VIOLET, COL.WHITE];
+
+        bgStars = [];
+        const nStars = Math.floor(cols * rows * 0.022);
+        for (let i = 0; i < nStars; i++) {
+          bgStars.push({
+            r: Math.floor(rng() * (horizon + 3)),
+            c: Math.floor(rng() * cols),
+            ch: [43, 42, 111, 46][Math.floor(rng() * 4)],
+            phase: rng() * Math.PI * 2,
+            speed: 1.4 + rng() * 2.2,
+            tint: palette[Math.floor(rng() * palette.length)]
+          });
+        }
+
+        bgConfetti = [];
+        const nConf = Math.floor(cols * 1.15);
+        for (let i = 0; i < nConf; i++) {
+          bgConfetti.push({
+            x0: rng() * cols,
+            y0: rng() * rows,
+            vy: 2.5 + rng() * 5.0,
+            vx: (rng() - 0.5) * 2.2,
+            phase: rng() * Math.PI * 2,
+            ch: [126, 42, 43, 46][Math.floor(rng() * 4)],
+            tint: palette[Math.floor(rng() * palette.length)]
+          });
+        }
+
+        // 3D perspective table grid
+        const gxSteps = 110;
+        const gzSteps = 90;
+        groundPts = new Float32Array(gxSteps * gzSteps * 3);
+        let idx = 0;
+        for (let iz = 0; iz < gzSteps; iz++) {
+          const z = -2.4 + (iz / (gzSteps - 1)) * 7.6;
+          for (let ix = 0; ix < gxSteps; ix++) {
+            const x = -4.2 + (ix / (gxSteps - 1)) * 8.4;
+            groundPts[idx++] = x + (rng() - 0.5) * 0.02;
+            groundPts[idx++] = GROUND;
+            groundPts[idx++] = z + (rng() - 0.5) * 0.02;
+          }
+        }
+      }
+
+      function setCell(r, c, chCode, rgb, lum = 1.0) {
+        if (r < 0 || r >= rows || c < 0 || c >= cols) return;
+        const idx = r * cols + c;
+        charGrid[idx] = chCode;
+        const i3 = idx * 3;
+        colGrid[i3] = Math.min(255, Math.max(0, Math.round(rgb[0] * lum * 255)));
+        colGrid[i3 + 1] = Math.min(255, Math.max(0, Math.round(rgb[1] * lum * 255)));
+        colGrid[i3 + 2] = Math.min(255, Math.max(0, Math.round(rgb[2] * lum * 255)));
+      }
+
+      function spawnFirework() {
+        const palette = [COL.PINK, COL.GOLD, COL.CYAN, COL.MINT, COL.VIOLET];
+        const tint = palette[Math.floor(Math.random() * palette.length)];
+        const cx = cols * (0.18 + Math.random() * 0.64);
+        const cy = rows * (0.12 + Math.random() * 0.30);
+        const particles = [];
+        const n = 42;
+        for (let i = 0; i < n; i++) {
+          const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.12;
+          const spd = 8 + Math.random() * 14;
+          particles.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * spd * 1.55,
+            vy: Math.sin(ang) * spd * 0.85,
+            life: 1.0,
+            decay: 0.65 + Math.random() * 0.45
+          });
+        }
+        fireworks.push({ particles, tint });
+        playFireworkPop(0);
+      }
+
+      function updateAndRender(dt) {
+        simTime += dt;
+        if (autoRotate) {
+          cameraYaw += 0.30 * dt;
+        }
+
+        // Trigger chime when candles ignite
+        if (simTime >= T_FLAME && !sparklePlayed && !candlesBlownOut) {
+          sparklePlayed = true;
+          playSparkleChime();
+        }
+
+        // Handle candle blowing (button, spacebar, or mic)
+        const canBlow = simTime >= T_FLAME && !candlesBlownOut;
+        const blowMeterWrap = document.getElementById("blowMeterWrap");
+        if (canBlow) {
+          const micPower = getMicBlowIntensity();
+          const blowingNow = isHoldingBlow || micPower > 0.15;
+          if (blowingNow) {
+            const rate = isHoldingBlow ? 0.65 : micPower * 0.85;
+            blowProgress = Math.min(1.0, blowProgress + rate * dt);
+            blowMeterWrap.classList.remove("hidden");
+            const pct = Math.round(blowProgress * 100);
+            document.getElementById("blowPct").textContent = `${pct}%`;
+            document.getElementById("blowBar").style.width = `${pct}%`;
+
+            if (blowProgress >= 1.0) {
+              candlesBlownOut = true;
+              blowMeterWrap.classList.add("hidden");
+              document.getElementById("btnBlowLabel").textContent = "Thắp Lại Nến";
+              showToast("🎉 Điều ước đã được gửi lên bầu trời! Chúc mừng sinh nhật!");
+
+              // Spawn smoke from every wick + celebratory fireworks
+              for (let w = 0; w < wickTops.length; w++) {
+                for (let s = 0; s < 14; s++) {
+                  smokeParticles.push({
+                    wx: wickTops[w].x + (Math.random() - 0.5) * 0.03,
+                    wy: wickTops[w].y + s * 0.025,
+                    wz: wickTops[w].z + (Math.random() - 0.5) * 0.03,
+                    vy: 0.28 + Math.random() * 0.22,
+                    phase: Math.random() * Math.PI * 2,
+                    life: 1.0 + Math.random() * 0.6
+                  });
+                }
+              }
+              spawnFirework();
+              setTimeout(spawnFirework, 350);
+              setTimeout(spawnFirework, 750);
+
+              if (!cardAutoOpened) {
+                cardAutoOpened = true;
+                setTimeout(() => openCardModal(), 1600);
+              }
+            }
+          } else {
+            blowProgress = Math.max(0, blowProgress - 0.45 * dt);
+            if (blowProgress <= 0.01) {
+              blowMeterWrap.classList.add("hidden");
+            } else {
+              const pct = Math.round(blowProgress * 100);
+              document.getElementById("blowPct").textContent = `${pct}%`;
+              document.getElementById("blowBar").style.width = `${pct}%`;
+            }
+          }
+        } else {
+          blowMeterWrap.classList.add("hidden");
+        }
+
+        // Clear buffers
+        charGrid.fill(0);
+        colGrid.fill(0);
+        zBuffer.fill(1e9);
+
+        const aspect = cellW / cellH;
+        const ca = Math.cos(cameraYaw);
+        const sa = Math.sin(cameraYaw);
+        const cp = Math.cos(cameraPitch);
+        const sp = Math.sin(cameraPitch);
+        const horizon = Math.floor(rows * 0.50);
+        const scaleBase = rows * 0.40 * cameraZoom;
+
+        // 1. Paint Perspective Table Plane
+        if (groundPts) {
+          const gCa = Math.cos(cameraYaw * 0.35);
+          const gSa = Math.sin(cameraYaw * 0.35);
+          const nG = groundPts.length / 3;
+          for (let i = 0; i < nG; i++) {
+            const gx = groundPts[i * 3];
+            const gy = groundPts[i * 3 + 1] - 0.06;
+            const gz = groundPts[i * 3 + 2];
+
+            const rx = gx * gCa - gz * gSa;
+            const rz = gx * gSa + gz * gCa;
+            const yp = gy * cp - rz * sp;
+            const zp = gy * sp + rz * cp + 4.55;
+            if (zp <= 0.6) continue;
+
+            const sc = 2.65 / zp;
+            const sx = Math.round(cols * 0.5 + (rx * sc * scaleBase) / aspect);
+            const sy = Math.round(rows * 0.46 - yp * sc * scaleBase);
+
+            if (sy >= horizon && sy < rows && sx >= 0 && sx < cols) {
+              const fade = Math.max(0.14, Math.min(0.55, 1.26 - zp / 8.5));
+              setCell(sy, sx, fade > 0.36 ? 45 : 46, [0.62, 0.56, 0.80], fade);
+            }
+          }
+        }
+
+        // 2. Paint Backdrop Bokeh & Drifting Confetti
+        for (let i = 0; i < bgStars.length; i++) {
+          const st = bgStars[i];
+          if (st.r >= horizon) continue;
+          const tw = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(simTime * st.speed + st.phase));
+          setCell(st.r, st.c, st.ch, st.tint, tw * 0.85);
+        }
+
+        for (let i = 0; i < bgConfetti.length; i++) {
+          const cf = bgConfetti[i];
+          const sx = Math.floor(((cf.x0 + cf.vx * simTime + 1.8 * Math.sin(simTime * 1.4 + cf.phase)) % cols + cols) % cols);
+          const sy = Math.floor(((cf.y0 + cf.vy * simTime) % rows + rows) % rows);
+          const fade = 0.65 + 0.35 * Math.sin(simTime * 2.8 + cf.phase);
+          setCell(sy, sx, cf.ch, cf.tint, fade);
+        }
+
+        // 3. Project & Z-Buffer Resolve 3D Cake Point Cloud
+        const lightDir = [0.40, 0.62, -0.68];
+        const glowOn = (simTime >= T_FLAME && !candlesBlownOut)
+          ? smoothstep((simTime - T_FLAME) / 0.4) * (1 - blowProgress * 0.5)
+          : 0;
+        const flicker = 0.88 + 0.12 * Math.sin(simTime * 11.0);
+
+        const { count, pos, nrm, col, kind, t0, base, centre, pop } = sceneData;
+
+        for (let i = 0; i < count; i++) {
+          const age = simTime - t0[i];
+          if (age < 0) continue;
+
+          const i3 = i * 3;
+          let px = pos[i3];
+          let py = pos[i3 + 1];
+          let pz = pos[i3 + 2];
+
+          if (pop[i]) {
+            const sPop = smoothstep(age / 0.35);
+            const cx = centre[i3];
+            const cy = centre[i3 + 1];
+            const cz = centre[i3 + 2];
+            px = cx + (px - cx) * sPop;
+            py = cy + (py - cy) * sPop;
+            pz = cz + (pz - cz) * sPop;
+          }
+
+          // Camera transform
+          const rx = px * ca - pz * sa;
+          const ry = py - 0.06;
+          const rz = px * sa + pz * ca;
+
+          const yp = ry * cp - rz * sp;
+          const zp = ry * sp + rz * cp + 4.55;
+          if (zp <= 0.5) continue;
+
+          const sc = 2.65 / zp;
+          const sx = Math.round(cols * 0.5 + (rx * sc * scaleBase) / aspect);
+          const sy = Math.round(rows * 0.46 - yp * sc * scaleBase);
+
+          if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) continue;
+
+          const cellIdx = sy * cols + sx;
+          if (zp >= zBuffer[cellIdx]) continue;
+          zBuffer[cellIdx] = zp;
+
+          // Directional lighting
+          const onx = nrm[i3];
+          const ony = nrm[i3 + 1];
+          const onz = nrm[i3 + 2];
+          const vnx = onx * ca - onz * sa;
+          const vny = ony;
+          const vnz = onx * sa + onz * ca;
+          const ndotl = Math.max(0, vnx * lightDir[0] + vny * lightDir[1] + vnz * lightDir[2]);
+
+          const k = kind[i];
+          let lum = base[i] * (0.34 + 0.66 * ndotl);
+          if (k === MAT.FROSTING || k === MAT.DRIP) {
+            lum = 0.55 + 0.45 * ndotl + 0.18 * glowOn * flicker;
+          } else if (k === MAT.BERRY) {
+            lum = 0.42 + 0.58 * Math.pow(ndotl, 1.2);
+          } else if (k === MAT.SPRINKLE) {
+            lum = 0.85 + 0.15 * ndotl + 0.15 * glowOn * flicker;
+          } else if (k === MAT.CANDLE || k === MAT.STRIPE) {
+            lum = 0.52 + 0.48 * ndotl;
+          }
+
+          // Shimmer flash on appearance
+          const flashW = Math.max(0, Math.min(1, 1 - age / 0.30));
+          lum = Math.max(lum, 0.95 * flashW);
+          const clampedLum = Math.max(0.16, Math.min(1.25, lum));
+
+          const cr = (col[i3] * (1 - 0.5 * flashW) + flashW * 0.5) * clampedLum;
+          const cg = (col[i3 + 1] * (1 - 0.5 * flashW) + flashW * 0.5) * clampedLum;
+          const cb = (col[i3 + 2] * (1 - 0.5 * flashW) + flashW * 0.5) * clampedLum;
+
+          let chCode;
+          if (k === MAT.SPRINKLE) {
+            chCode = 42; // '*'
+          } else if (k === MAT.BERRY) {
+            chCode = lum > 0.65 ? 64 : 111; // '@' or 'o'
+          } else if (k === MAT.WICK) {
+            chCode = 124; // '|'
+          } else {
+            const rIdx = Math.max(1, Math.min(RAMP_LEN - 1, Math.floor(Math.min(1, lum) * (RAMP_LEN - 1))));
+            chCode = RAMP.charCodeAt(rIdx);
+          }
+
+          charGrid[cellIdx] = chCode;
+          const c3 = cellIdx * 3;
+          colGrid[c3] = Math.min(255, Math.round(cr * 255));
+          colGrid[c3 + 1] = Math.min(255, Math.round(cg * 255));
+          colGrid[c3 + 2] = Math.min(255, Math.round(cb * 255));
+        }
+
+        // 4. Render Animated Candle Flames (or Rising Smoke if blown out)
+        let litCount = 0;
+        const flameScale = (rows / 82.0) * cameraZoom;
+
+        if (!candlesBlownOut && simTime >= T_CANDLES[1] - 0.2) {
+          // Project wicks & sort back-to-front
+          const projWicks = wickTops.map((wk, idx) => {
+            const rx = wk.x * ca - wk.z * sa;
+            const ry = wk.y - 0.06;
+            const rz = wk.x * sa + wk.z * ca;
+            const yp = ry * cp - rz * sp;
+            const zp = ry * sp + rz * cp + 4.55;
+            const sc = 2.65 / Math.max(0.25, zp);
+            return {
+              idx,
+              sx: Math.round(cols * 0.5 + (rx * sc * scaleBase) / aspect),
+              sy: Math.round(rows * 0.46 - yp * sc * scaleBase),
+              zp
+            };
+          }).sort((a, b) => b.zp - a.zp);
+
+          for (const fw of projWicks) {
+            const tIgnite = T_FLAME + fw.idx * 0.07;
+            if (simTime < tIgnite) continue;
+            litCount++;
+
+            const on = smoothstep((simTime - tIgnite) / 0.22);
+            const flash = simTime - tIgnite < 0.75 ? Math.pow(1 - (simTime - tIgnite) / 0.75, 2) : 0;
+            const shrink = 1 - blowProgress * 0.65;
+            const power = (0.4 + 0.75 * on) * shrink;
+
+            // Tilt flame strongly when user is blowing!
+            const windLean = blowProgress * 2.6 * flameScale;
+            const sway = (0.55 * Math.sin(simTime * 8.5 + fw.idx * 1.7) + 0.25 * Math.cos(simTime * 14.0 + fw.idx * 2.3)) * flameScale + windLean;
+            const stretch = (1.0 + 0.14 * Math.sin(simTime * 9.5 + fw.idx * 1.1) + 0.45 * flash) * shrink;
+
+            const hRad = Math.max(0.8, (2.3 + 0.5 * flash) * stretch * flameScale);
+            const wRad = Math.max(0.6, ((1.15 + 0.35 * flash) * flameScale) / aspect);
+
+            const y0 = Math.max(0, Math.floor(fw.sy - hRad - 3 * flameScale));
+            const y1 = Math.min(rows - 1, Math.ceil(fw.sy + 2 * flameScale));
+            const x0 = Math.max(0, Math.floor(fw.sx - wRad - 4 * flameScale - Math.abs(windLean)));
+            const x1 = Math.min(cols - 1, Math.ceil(fw.sx + wRad + 4 * flameScale + Math.abs(windLean)));
+
+            for (let r = y0; r <= y1; r++) {
+              const dy = (fw.sy - r) / Math.max(0.5, hRad);
+              if (dy < -0.15 || dy > 1.25) continue;
+              const taper = dy >= 0 ? Math.pow(Math.max(0, 1 - dy), 0.65) : Math.max(0, 1 + dy * 3.0);
+              const xCenter = fw.sx + sway * Math.max(0, dy);
+
+              for (let c = x0; c <= x1; c++) {
+                const dx = Math.abs((c - xCenter) * aspect) / Math.max(0.15, (1.10 * taper + 0.15) * flameScale);
+                const dist = Math.hypot(dx, (dy - 0.35) * 1.1);
+                if (dist < 0.55) {
+                  setCell(r, c, 64, COL.FLAME_CORE, 1.25 * power + 0.6 * flash);
+                } else if (dist < 0.95 && taper > 0.15) {
+                  const tint = [
+                    COL.FLAME_OUTER[0] * (1 - 0.5 * flash) + COL.FLAME_CORE[0] * 0.5 * flash,
+                    COL.FLAME_OUTER[1] * (1 - 0.5 * flash) + COL.FLAME_CORE[1] * 0.5 * flash,
+                    COL.FLAME_OUTER[2] * (1 - 0.5 * flash) + COL.FLAME_CORE[2] * 0.5 * flash
+                  ];
+                  setCell(r, c, dy > 0.55 ? 94 : 35, tint, 1.05 * power + 0.5 * flash);
+                } else if (dist < 1.55) {
+                  const idx3 = (r * cols + c) * 3;
+                  const existingMax = Math.max(colGrid[idx3], colGrid[idx3 + 1], colGrid[idx3 + 2]) / 255;
+                  if (existingMax < 0.45) {
+                    const halo = Math.max(0, 1 - (dist - 0.95) / 0.6) * power * (0.45 + 0.45 * flash);
+                    if (halo > 0.12) {
+                      setCell(r, c, halo > 0.28 ? 42 : 46, COL.FLAME_OUTER, halo);
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Update & render smoke wisps after blowing out candles
+        if (smokeParticles.length > 0) {
+          for (let i = smokeParticles.length - 1; i >= 0; i--) {
+            const sm = smokeParticles[i];
+            sm.wy += sm.vy * dt;
+            sm.life -= 0.42 * dt;
+            if (sm.life <= 0) {
+              smokeParticles.splice(i, 1);
+              continue;
+            }
+            const wobbleX = sm.wx + Math.sin(simTime * 4.5 + sm.phase) * 0.04;
+            const rx = wobbleX * ca - sm.wz * sa;
+            const ry = sm.wy - 0.06;
+            const rz = wobbleX * sa + sm.wz * ca;
+            const yp = ry * cp - rz * sp;
+            const zp = ry * sp + rz * cp + 4.55;
+            if (zp > 0.5) {
+              const sc = 2.65 / zp;
+              const sx = Math.round(cols * 0.5 + (rx * sc * scaleBase) / aspect);
+              const sy = Math.round(rows * 0.46 - yp * sc * scaleBase);
+              const ch = sm.life > 0.7 ? 126 : sm.life > 0.35 ? 111 : 46; // '~', 'o', '.'
+              setCell(sy, sx, ch, [0.78, 0.82, 0.92], Math.min(0.85, sm.life * 0.75));
+            }
+          }
+        }
+
+        // 5. Render Celebratory ASCII Fireworks
+        if (fireworks.length > 0) {
+          for (let f = fireworks.length - 1; f >= 0; f--) {
+            const fw = fireworks[f];
+            let alive = false;
+            for (const p of fw.particles) {
+              p.x += p.vx * dt;
+              p.y += p.vy * dt;
+              p.vy += 9.5 * dt; // gravity
+              p.vx *= 0.97;
+              p.vy *= 0.97;
+              p.life -= p.decay * dt;
+              if (p.life > 0) {
+                alive = true;
+                const ch = p.life > 0.65 ? 42 : p.life > 0.3 ? 43 : 46;
+                setCell(Math.round(p.y), Math.round(p.x), ch, fw.tint, Math.min(1.2, p.life * 1.3));
+              }
+            }
+            if (!alive) fireworks.splice(f, 1);
+          }
+          // Keep periodic celebratory bursts if candles blown out
+          if (candlesBlownOut && Math.random() < 0.025 && fireworks.length < 4) {
+            spawnFirework();
+          }
+        }
+
+        // 6. Render Large 3x5 Block ASCII Birthday Message
+        const msgText = (giftConfig.banner || "HAPPY BIRTHDAY TO YOU!").toUpperCase();
+        if (simTime > T_MSG && msgText.length > 0) {
+          const shown = Math.min(msgText.length, Math.floor((simTime - T_MSG) * 10.0));
+          const maxColsFit = Math.floor((cols - 4) / 4);
+          const renderStr = msgText.slice(0, Math.min(shown, maxColsFit));
+          const glyphW = 4;
+          const totalW = Math.max(1, renderStr.length * glyphW - 1);
+          const x0 = Math.max(1, Math.floor((cols - totalW) / 2));
+          const topRow = Math.max(2, rows - Math.max(16, Math.floor(rows * 0.19)));
+
+          // Clear subtle dark backdrop plate behind banner so letters pop cleanly
+          for (let r = topRow - 1; r <= topRow + 5; r++) {
+            for (let c = x0 - 2; c <= x0 + totalW + 1; c++) {
+              if (r >= 0 && r < rows && c >= 0 && c < cols) {
+                const idx = r * cols + c;
+                charGrid[idx] = 0;
+                colGrid[idx * 3] = 0;
+                colGrid[idx * 3 + 1] = 0;
+                colGrid[idx * 3 + 2] = 0;
+              }
+            }
+          }
+
+          const msgPalette = [COL.PINK, COL.GOLD, COL.CYAN, COL.MINT];
+          for (let i = 0; i < renderStr.length; i++) {
+            const ch = renderStr[i];
+            const glyph = BIG_FONT[ch] || BIG_FONT[" "];
+            const tint = msgPalette[(i + Math.floor(simTime * 2.5)) % msgPalette.length];
+            const lumM = 0.92 + 0.18 * Math.sin(simTime * 5.5 + i * 0.7);
+            const gx = x0 + i * glyphW;
+            for (let rOff = 0; rOff < 5; rOff++) {
+              const rowStr = glyph[rOff];
+              for (let cOff = 0; cOff < 3; cOff++) {
+                if (rowStr[cOff] === "#") {
+                  const drawCode = rOff >= 1 && rOff <= 3 ? 64 : 35; // '@' core, '#' border
+                  setCell(topRow + rOff, gx + cOff, drawCode, tint, lumM);
+                }
+              }
+            }
+          }
+        }
+
+        // 7. Paint ASCII Grid onto HTML5 Canvas with Soft Bloom Glow
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        ctx.fillStyle = "#070610";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.font = `700 ${fontPx}px 'JetBrains Mono', Consolas, monospace`;
+        ctx.textBaseline = "top";
+
+        // Group cells by quantized RGB color to minimize ctx.fillStyle state switches (massive FPS boost)
+        const buckets = new Map();
+        for (let r = 0; r < rows; r++) {
+          const rowOffset = r * cols;
+          for (let c = 0; c < cols; c++) {
+            const idx = rowOffset + c;
+            const chCode = charGrid[idx];
+            if (chCode < 33) continue;
+            const i3 = idx * 3;
+            // Quantize to 5-bit per channel for fast batching
+            const qr = colGrid[i3] & 0xF8;
+            const qg = colGrid[i3 + 1] & 0xF8;
+            const qb = colGrid[i3 + 2] & 0xF8;
+            const key = (qr << 16) | (qg << 8) | qb;
+            let list = buckets.get(key);
+            if (!list) {
+              list = [];
+              buckets.set(key, list);
+            }
+            list.push(chCode, c, r);
+          }
+        }
+
+        for (const [key, list] of buckets.entries()) {
+          const r = (key >> 16) & 0xFF;
+          const g = (key >> 8) & 0xFF;
+          const b = key & 0xFF;
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          for (let i = 0; i < list.length; i += 3) {
+            ctx.fillText(String.fromCharCode(list[i]), list[i + 1] * cellW, list[i + 2] * cellH);
+          }
+        }
+
+        // Subtle radial warm candlelight bloom overlay
+        if (glowOn > 0.05) {
+          const grad = ctx.createRadialGradient(w * 0.5, h * 0.34, 10, w * 0.5, h * 0.38, Math.min(w, h) * 0.42);
+          grad.addColorStop(0, `rgba(255, 190, 95, ${(0.14 * glowOn * flicker).toFixed(3)})`);
+          grad.addColorStop(1, "rgba(255, 190, 95, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Update HUD telemetry
+        const deg = (((cameraYaw * 180) / Math.PI) % 360 + 360) % 360;
+        document.getElementById("hudTimer").textContent = `t ${simTime.toFixed(2).padStart(5, "0")}s`;
+        document.getElementById("hudRot").textContent = `rot ${deg.toFixed(1).padStart(5, "0")}°`;
+        document.getElementById("hudCandles").textContent = `nến ${litCount}/7`;
+      }
+
+      function animationLoop(now) {
+        const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+        updateAndRender(dt);
+        requestAnimationFrame(animationLoop);
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. UI Events, Camera Drag/Zoom, & Modals
+      // -----------------------------------------------------------------------
+      function showToast(text) {
+        const banner = document.getElementById("toastBanner");
+        document.getElementById("toastText").textContent = text;
+        banner.classList.remove("opacity-0", "-translate-y-2");
+        banner.classList.add("opacity-100", "translate-y-0");
+        clearTimeout(banner._hideTimer);
+        banner._hideTimer = setTimeout(() => {
+          banner.classList.add("opacity-0", "-translate-y-2");
+          banner.classList.remove("opacity-100", "translate-y-0");
+        }, 3200);
+      }
+
+      function applyGiftConfigToUI() {
+        document.getElementById("hudRecipient").textContent = `For: ${giftConfig.recipient}`;
+        document.getElementById("welcomeTitle").textContent = `Chúc Mừng Sinh Nhật ${giftConfig.recipient}!`;
+        document.getElementById("cardHeading").textContent = `Gửi ${giftConfig.recipient},`;
+        document.getElementById("cardBody").textContent = giftConfig.cardMsg;
+        document.getElementById("cardSender").textContent = `— ${giftConfig.sender}`;
+        document.getElementById("flavorLabel").textContent = (FLAVORS[giftConfig.flavor] || FLAVORS.strawberry).label;
+
+        document.getElementById("inpRecipient").value = giftConfig.recipient;
+        document.getElementById("inpBanner").value = giftConfig.banner;
+        document.getElementById("inpFlavor").value = giftConfig.flavor;
+        document.getElementById("inpCardMsg").value = giftConfig.cardMsg;
+        document.getElementById("inpSender").value = giftConfig.sender;
+        document.getElementById("shareUrlBox").value = buildShareUrl();
+      }
+
+      function openCardModal() {
+        const modal = document.getElementById("cardModal");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function closeCardModal() {
+        const modal = document.getElementById("cardModal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      function relightCandles() {
+        candlesBlownOut = false;
+        blowProgress = 0;
+        smokeParticles = [];
+        document.getElementById("btnBlowLabel").textContent = "Giữ để Thổi Nến";
+        if (simTime < T_FLAME) {
+          simTime = T_FLAME;
+        }
+        playSparkleChime();
+        showToast("🕯️ Đã thắp sáng lại 7 ngọn nến!");
+      }
+
+      // Welcome Overlay Start
+      document.getElementById("startGiftBtn").addEventListener("click", () => {
+        initAudio();
+        scheduleHappyBirthdaySong();
+        const overlay = document.getElementById("welcomeOverlay");
+        overlay.classList.add("opacity-0", "pointer-events-none");
+        setTimeout(() => overlay.remove(), 550);
+        simTime = 0;
+        sparklePlayed = false;
+      });
+
+      // Audio Toggle
+      document.getElementById("btnAudio").addEventListener("click", () => {
+        initAudio();
+        isMuted = !isMuted;
+        if (masterGain) {
+          masterGain.gain.setValueAtTime(isMuted ? 0 : 0.72, audioCtx.currentTime);
+        }
+        document.getElementById("audioIcon").textContent = isMuted ? "🔇" : "🔊";
+        document.getElementById("audioLabel").textContent = isMuted ? "Tắt tiếng" : "Nhạc";
+        if (!isMuted && !musicLoopTimer) {
+          scheduleHappyBirthdaySong();
+        }
+      });
+
+      // Replay Animation & Song
+      document.getElementById("btnReplay").addEventListener("click", () => {
+        initAudio();
+        simTime = 0;
+        candlesBlownOut = false;
+        blowProgress = 0;
+        smokeParticles = [];
+        fireworks = [];
+        sparklePlayed = false;
+        document.getElementById("btnBlowLabel").textContent = "Giữ để Thổi Nến";
+        if (!isMuted) scheduleHappyBirthdaySong();
+        showToast("↺ Đang phát lại từ đầu...");
+      });
+
+      // Blow Candles Button (Hold or Click to relight)
+      const btnBlow = document.getElementById("btnBlow");
+      btnBlow.addEventListener("mousedown", () => {
+        if (candlesBlownOut) {
+          relightCandles();
+          return;
+        }
+        if (simTime < T_FLAME) {
+          showToast("⏳ Chờ một chút cho nến được thắp sáng đã nhé!");
+          return;
+        }
+        isHoldingBlow = true;
+      });
+      window.addEventListener("mouseup", () => { isHoldingBlow = false; });
+
+      btnBlow.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        if (candlesBlownOut) {
+          relightCandles();
+          return;
+        }
+        if (simTime < T_FLAME) {
+          showToast("⏳ Chờ một chút cho nến được thắp sáng đã nhé!");
+          return;
+        }
+        isHoldingBlow = true;
+      }, { passive: false });
+      window.addEventListener("touchend", () => { isHoldingBlow = false; });
+
+      // Spacebar to blow
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+        if (e.code === "Space" || e.key === "b" || e.key === "B") {
+          e.preventDefault();
+          if (candlesBlownOut) {
+            relightCandles();
+          } else if (simTime >= T_FLAME) {
+            isHoldingBlow = true;
+          }
+        }
+      });
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "Space" || e.key === "b" || e.key === "B") {
+          isHoldingBlow = false;
+        }
+      });
+
+      // Mic Blow Toggle
+      document.getElementById("btnMic").addEventListener("click", toggleMicrophone);
+
+      // Card Modal Controls
+      document.getElementById("btnCard").addEventListener("click", openCardModal);
+      document.getElementById("closeCardBtn").addEventListener("click", closeCardModal);
+      document.getElementById("relightFromCardBtn").addEventListener("click", () => {
+        closeCardModal();
+        relightCandles();
+      });
+
+      // Cycle Flavor Button
+      const flavorKeys = Object.keys(FLAVORS);
+      document.getElementById("btnFlavor").addEventListener("click", () => {
+        const nextIdx = (flavorKeys.indexOf(giftConfig.flavor) + 1) % flavorKeys.length;
+        giftConfig.flavor = flavorKeys[nextIdx];
+        buildCakeScene(giftConfig.flavor);
+        applyGiftConfigToUI();
+        showToast(`Đã đổi sang ${FLAVORS[giftConfig.flavor].label}`);
+      });
+
+      // Customizer Modal Controls
+      const customModal = document.getElementById("customModal");
+      document.getElementById("btnCustomize").addEventListener("click", () => {
+        applyGiftConfigToUI();
+        customModal.classList.remove("hidden");
+        customModal.classList.add("flex");
+      });
+      document.getElementById("closeCustomBtn").addEventListener("click", () => {
+        customModal.classList.add("hidden");
+        customModal.classList.remove("flex");
+      });
+
+      document.getElementById("applyCustomBtn").addEventListener("click", () => {
+        giftConfig.recipient = document.getElementById("inpRecipient").value.trim() || DEFAULT_CONFIG.recipient;
+        giftConfig.banner = (document.getElementById("inpBanner").value.trim() || DEFAULT_CONFIG.banner).toUpperCase();
+        giftConfig.flavor = document.getElementById("inpFlavor").value;
+        giftConfig.cardMsg = document.getElementById("inpCardMsg").value.trim() || DEFAULT_CONFIG.cardMsg;
+        giftConfig.sender = document.getElementById("inpSender").value.trim() || DEFAULT_CONFIG.sender;
+
+        const shareUrl = buildShareUrl();
+        window.history.replaceState(null, "", shareUrl);
+        buildCakeScene(giftConfig.flavor);
+        applyGiftConfigToUI();
+        customModal.classList.add("hidden");
+        customModal.classList.remove("flex");
+        showToast("✨ Đã cập nhật quà sinh nhật!");
+      });
+
+      document.getElementById("copyLinkBtn").addEventListener("click", () => {
+        giftConfig.recipient = document.getElementById("inpRecipient").value.trim() || DEFAULT_CONFIG.recipient;
+        giftConfig.banner = (document.getElementById("inpBanner").value.trim() || DEFAULT_CONFIG.banner).toUpperCase();
+        giftConfig.flavor = document.getElementById("inpFlavor").value;
+        giftConfig.cardMsg = document.getElementById("inpCardMsg").value.trim() || DEFAULT_CONFIG.cardMsg;
+        giftConfig.sender = document.getElementById("inpSender").value.trim() || DEFAULT_CONFIG.sender;
+
+        const shareUrl = buildShareUrl();
+        window.history.replaceState(null, "", shareUrl);
+        applyGiftConfigToUI();
+
+        const box = document.getElementById("shareUrlBox");
+        box.value = shareUrl;
+        box.select();
+        box.setSelectionRange(0, 99999);
+        try {
+          document.execCommand("copy");
+          showToast("🔗 Đã sao chép link quà tặng! Hãy gửi cho bạn của cậu nhé!");
+        } catch (err) {
+          showToast("Hãy bôi đen và copy đường link trong ô bên dưới nhé!");
+        }
+      });
+
+      // Mouse & Touch 3D Orbit Camera Controls
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+
+      canvas.addEventListener("mousedown", (e) => {
+        isDragging = true;
+        autoRotate = false;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        cameraYaw += dx * 0.008;
+        cameraPitch = Math.max(-0.15, Math.min(0.75, cameraPitch + dy * 0.006));
+      });
+      window.addEventListener("mouseup", () => {
+        isDragging = false;
+        autoRotate = true;
+      });
+
+      canvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          autoRotate = false;
+          prevX = e.touches[0].clientX;
+          prevY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      canvas.addEventListener("touchmove", (e) => {
+        if (!isDragging || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - prevX;
+        const dy = e.touches[0].clientY - prevY;
+        prevX = e.touches[0].clientX;
+        prevY = e.touches[0].clientY;
+        cameraYaw += dx * 0.009;
+        cameraPitch = Math.max(-0.15, Math.min(0.75, cameraPitch + dy * 0.007));
+      }, { passive: true });
+      canvas.addEventListener("touchend", () => {
+        isDragging = false;
+        autoRotate = true;
+      });
+
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        cameraZoom = Math.max(0.65, Math.min(1.65, cameraZoom - e.deltaY * 0.0008));
+      }, { passive: false });
+
+      // -----------------------------------------------------------------------
+      // 10. Boot Application
+      // -----------------------------------------------------------------------
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+      buildCakeScene(giftConfig.flavor);
+      applyGiftConfigToUI();
+      requestAnimationFrame((now) => {
+        lastFrameTime = now;
+        animationLoop(now);
+      });
+    })();
+  </script>
+</body>
+</html>
